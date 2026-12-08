@@ -9,6 +9,10 @@ publish.workspace = true
 name = "herdr-core"
 path = "src/main.rs"
 
+[features]
+# Terminus: build with upstream's names, only to run upstream's tests (src/brand.rs).
+upstream-names = []
+
 [dependencies]
 aws-lc-rs = { version = "=1.19.0", default-features = false, features = ["aws-lc-sys"] }
 base64 = "0.22"

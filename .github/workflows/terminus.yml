@@ -59,13 +59,13 @@ jobs:
           save-if: ${{ env.SAVE_CACHES }}
       - name: Tests (upstream's, unchanged)
         shell: bash
-        # upstream's tests expect upstream's names; see src/brand.rs.
-        env:
-          TERMINUS_UPSTREAM_NAMES: "1"
-        run: cargo test --locked --no-fail-fast --target x86_64-unknown-linux-musl -- --test-threads 4
+        # upstream's tests expect upstream's names: built with them (src/brand.rs).
+        run: cargo test --locked --no-fail-fast --target x86_64-unknown-linux-musl --features herdr-core/upstream-names -- --test-threads 4
       - name: Smoke test (Terminus names)
         shell: bash
         run: |
+          # The build people use: without upstream-names.
+          cargo build --locked --target x86_64-unknown-linux-musl -p herdr-core
           bin=target/x86_64-unknown-linux-musl/debug/herdr-core
           tmp=$(mktemp -d)
           mkdir -p "$tmp/run" && chmod 700 "$tmp/run"

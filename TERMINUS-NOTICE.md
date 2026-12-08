@@ -13,14 +13,15 @@ merged in. Each changed file is listed here; `git log` has the details.
 
 | File | Change |
 |---|---|
-| `crates/herdr-core/src/brand.rs` | new: the program's names, folders, local channel and release server; upstream's names while upstream's tests run (`HC_TEST_ISOLATED`, `TERMINUS_UPSTREAM_NAMES`), so their tests stay unchanged |
+| `crates/herdr-core/src/brand.rs` | new: the program's names, folders, local channel and release server; upstream's names in builds with the `upstream-names` feature, used only to run upstream's tests unchanged |
 | `crates/herdr-core/src/lib.rs` | declares `brand` |
 | `crates/herdr-core/src/paths.rs` | state and config folders from `brand` |
 | `crates/herdr-core/src/platform/windows.rs` | pipe prefix, install folder and file names from `brand` |
 | `crates/herdr-core/src/platform/unix.rs` | runtime folder, staging name and install names from `brand` |
-| `crates/herdr-core/src/platform/mod.rs` | the default release server from `brand`; a core keeps the names of whoever starts it (`TERMINUS_UPSTREAM_NAMES`) |
+| `crates/herdr-core/src/platform/mod.rs` | the default release server from `brand` |
 | `crates/herdr-core/src/releases.rs` | release server, archive and executable names from `brand` |
 | `crates/herdr-core/src/cli.rs`, `cli/update.rs`, `cli/run.rs` | the command is `tm`; version strings read `tm <version>` |
+| `crates/herdr-core/Cargo.toml` | the `upstream-names` feature |
 | `.github/workflows/terminus.yml` | new: our CI |
 | `.github/dependabot.yml` | removed: dependency updates come from upstream merges |
 | `TERMINUS-NOTICE.md` | new: this file |
