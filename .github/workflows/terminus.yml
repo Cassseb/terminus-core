@@ -70,6 +70,9 @@ jobs:
       - name: Home tests (upstream's, one at a time)
         if: ${{ !cancelled() }}
         shell: bash
+        # The watchdog limits the whole test binary: one at a time takes longer.
+        env:
+          HC_TEST_WATCHDOG_S: "900"
         run: cargo test --locked --no-fail-fast --target x86_64-unknown-linux-musl --features herdr-core/upstream-names -p herdr-core --test home -- --test-threads 1
       - name: Smoke test (Terminus names)
         if: ${{ !cancelled() }}
