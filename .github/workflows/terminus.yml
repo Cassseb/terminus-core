@@ -57,11 +57,22 @@ jobs:
           cache-workspace-crates: true
           cache-bin: false
           save-if: ${{ env.SAVE_CACHES }}
+      # upstream's tests expect upstream's names: built with them (src/brand.rs).
       - name: Tests (upstream's, unchanged)
         shell: bash
-        # upstream's tests expect upstream's names: built with them (src/brand.rs).
-        run: cargo test --locked --no-fail-fast --target x86_64-unknown-linux-musl --features herdr-core/upstream-names -- --test-threads 4
+        run: |
+          # Everything but the Home tests, four at a time.
+          only=(--lib --bins)
+          for t in crates/herdr-core/tests/*.rs; do only+=(--test "$(basename "$t" .rs)"); done
+          cargo test --locked --no-fail-fast --target x86_64-unknown-linux-musl --features herdr-core/upstream-names "${only[@]}" -- --test-threads 4
+      # Each Home test starts several cores with TLS between them: four at once
+      # on a GitHub runner miss their deadlines (a different set every run).
+      - name: Home tests (upstream's, one at a time)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: cargo test --locked --no-fail-fast --target x86_64-unknown-linux-musl --features herdr-core/upstream-names -p herdr-core --test home -- --test-threads 1
       - name: Smoke test (Terminus names)
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           # The build people use: without upstream-names.
