@@ -1,0 +1,170 @@
+# Terminus: our CI for terminus-core (built on herdr-core).
+# upstream's ci.yml and release.yml stay in the tree for merges, but are
+# disabled in this repository: they run three systems on every push.
+#
+# - Linux: the core's tests (the cheapest runner).
+# - Windows: release build, packed with Microsoft's ConPTY, and a smoke test
+#   of the renamed core (server up, list, server down).
+# - macOS: only when asked (workflow_dispatch), it counts 10x in minutes.
+name: terminus
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: "Também compilar para o Mac (conta 10x nos minutos)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terminus-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: 1.95.0
+  CARGO_PROFILE_DEV_DEBUG: "1"
+  CARGO_PROFILE_TEST_DEBUG: "1"
+  SAVE_CACHES: ${{ github.ref == 'refs/heads/main' }}
+  HC_TEST_WATCHDOG_S: "120"
+  HC_TEST_SLOW_RUNNER: "1"
+
+jobs:
+  test-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CC_x86_64_unknown_linux_musl: ${{ github.workspace }}/scripts/zig-cc-cross.sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: x86_64-unknown-linux-musl
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.16.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: terminus-linux-musl-dev
+          cache-workspace-crates: true
+          cache-bin: false
+          save-if: ${{ env.SAVE_CACHES }}
+      - name: Tests
+        shell: bash
+        run: |
+          # Left out until the installers are renamed (they test upstream's
+          # packaging scripts and the generated command reference).
+          skip=" distribution macos_distribution cli_docs "
+          only=()
+          for t in crates/herdr-core/tests/*.rs; do
+            name=$(basename "$t" .rs)
+            case "$skip" in *" $name "*) ;; *) only+=(--test "$name") ;; esac
+          done
+          only+=(--lib --bins --test home)
+          cargo test --locked --no-fail-fast --target x86_64-unknown-linux-musl "${only[@]}" -- --test-threads 4
+
+  build-windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: x86_64-pc-windows-msvc
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.16.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: terminus-windows-release
+          cache-workspace-crates: true
+          cache-bin: false
+          save-if: ${{ env.SAVE_CACHES }}
+      - name: Build
+        run: cargo build --locked --release --target x86_64-pc-windows-msvc -p herdr-core
+      - name: Pack
+        shell: pwsh
+        run: |
+          $bin = "target/x86_64-pc-windows-msvc/release/herdr-core.exe"
+          & $bin --version
+          if ($LASTEXITCODE) { throw "it does not run" }
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($bin)).ToLower()
+          foreach ($dll in "vcruntime140", "msvcp140", "api-ms-win-crt-") { if ($text.Contains($dll)) { throw "the core imports $dll" } }
+          New-Item -ItemType Directory -Force stage/THIRD-PARTY-NOTICES, dist | Out-Null
+          Copy-Item $bin stage/terminus-core.exe
+          Copy-Item LICENSE stage/
+          Copy-Item TERMINUS-NOTICE.md stage/
+          Copy-Item crates/herdr-core/THIRD-PARTY-NOTICES stage/THIRD-PARTY-NOTICES/herdr-core.txt
+          scripts/fetch-conpty.ps1 -Dest stage
+          Copy-Item distribution/windows/* stage/THIRD-PARTY-NOTICES/
+          tar -a -cf dist/terminus-core-windows-x86_64.zip -C stage terminus-core.exe conpty LICENSE TERMINUS-NOTICE.md THIRD-PARTY-NOTICES
+          if ($LASTEXITCODE) { throw "zip failed" }
+      - name: Smoke test (renamed core, its own pipe)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force smoke | Out-Null
+          tar -xf dist/terminus-core-windows-x86_64.zip -C smoke
+          if ($LASTEXITCODE) { throw "unzip failed" }
+          New-Item -ItemType HardLink -Path smoke/tm.exe -Target smoke/terminus-core.exe | Out-Null
+          $v = & smoke/tm.exe --version
+          Write-Host "version: $v"
+          if (-not $v.StartsWith("tm ")) { throw "expected 'tm <version>', got '$v'" }
+          & smoke/tm.exe server start
+          if ($LASTEXITCODE) { throw "server start failed" }
+          $status = & smoke/tm.exe server status --json | ConvertFrom-Json
+          Write-Host "core pid $($status.pid), version $($status.version)"
+          $pipes = [IO.Directory]::GetFiles("\\.\pipe\") | Where-Object { $_ -match "terminus-core-" }
+          if (-not $pipes) { throw "no terminus-core pipe" }
+          if ([IO.Directory]::GetFiles("\\.\pipe\") | Where-Object { $_ -match "herdr-core-" }) { throw "a herdr-core pipe exists" }
+          Write-Host "pipes: $($pipes -join ', ')"
+          & smoke/tm.exe exec cmd /c echo terminus-ok
+          if ($LASTEXITCODE) { throw "exec failed" }
+          & smoke/tm.exe server stop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: terminus-core-windows-x86_64
+          path: dist/terminus-core-windows-x86_64.zip
+          retention-days: 14
+
+  build-macos:
+    if: github.event_name == 'workflow_dispatch' && inputs.macos
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: aarch64-apple-darwin
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.16.0
+      - name: Build
+        run: cargo build --locked --release --target aarch64-apple-darwin -p herdr-core
+      - name: Pack
+        run: |
+          mkdir -p stage dist
+          cp target/aarch64-apple-darwin/release/herdr-core stage/terminus-core
+          stage/terminus-core --version
+          cp LICENSE TERMINUS-NOTICE.md stage/
+          tar -czf dist/terminus-core-macos-aarch64.tar.gz -C stage .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: terminus-core-macos-aarch64
+          path: dist/terminus-core-macos-aarch64.tar.gz
+          retention-days: 14

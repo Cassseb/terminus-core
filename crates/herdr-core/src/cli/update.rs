@@ -1,12 +1,13 @@
 //! `hc update`: swap this hc for another build, keep the terminals running.
 
 use super::*;
+use crate::brand::CLI;
 
 /// What a binary says it is (`hc 0.2.0`), if it is a working hc.
 pub(super) fn version_of(path: &std::path::Path) -> Option<String> {
     let out = std::process::Command::new(path).arg("--version").stdin(std::process::Stdio::null()).output().ok()?;
     let v = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    (out.status.success() && v.starts_with("hc ")).then_some(v)
+    (out.status.success() && v.strip_prefix(CLI).is_some_and(|rest| rest.starts_with(' '))).then_some(v)
 }
 
 /// A release name for `--version`: `0.1.4` (it goes into a URL).
@@ -23,7 +24,7 @@ pub(super) fn release_version(s: &str) -> Result<String, String> {
 /// `hc 0.1.9` is older than `hc 0.2.0`; anything unparsed is not older.
 pub(super) fn older(a: &str, b: &str) -> bool {
     let parts = |v: &str| -> Option<Vec<u64>> {
-        v.strip_prefix("hc ")?.split(['.', '-']).take(3).map(|p| p.parse().ok()).collect()
+        v.strip_prefix(CLI)?.strip_prefix(' ')?.split(['.', '-']).take(3).map(|p| p.parse().ok()).collect()
     };
     matches!((parts(a), parts(b)), (Some(a), Some(b)) if a < b)
 }
@@ -31,11 +32,11 @@ pub(super) fn older(a: &str, b: &str) -> bool {
 /// The installed binary can be current while a core started before it was
 /// replaced is still running. Do not start a core just to check its version.
 pub(super) fn up_to_date(paths: &Paths, release: &str, human: String) -> Result<Out, RpcError> {
-    let this = format!("hc {}", env!("CARGO_PKG_VERSION"));
+    let this = format!("{CLI} {}", env!("CARGO_PKG_VERSION"));
     let mut out = Out { json: json!({"release": release, "now": this, "updated": false}), human };
     if let Some(stream) = client::connect_existing(paths) {
         let status = client::call(&stream, "server.status", json!({}))?;
-        if older(&format!("hc {}", status["version"].as_str().unwrap_or_default()), &this) {
+        if older(&format!("{CLI} {}", status["version"].as_str().unwrap_or_default()), &this) {
             client::call(&stream, "server.restart", json!({}))?;
             wait_closed(&stream);
             let status = call(paths, "server.status", json!({}))?;
@@ -45,7 +46,7 @@ pub(super) fn up_to_date(paths: &Paths, release: &str, human: String) -> Result<
         }
     }
     if let Some(home_version) = crate::home::running_version()
-        && (home_version.is_empty() || older(&format!("hc {home_version}"), &this))
+        && (home_version.is_empty() || older(&format!("{CLI} {home_version}"), &this))
         && let Ok(exe) = std::env::current_exe()
     {
         match crate::home::restart_with(&exe) {
@@ -122,7 +123,7 @@ pub(super) fn update(paths: &Paths, from: &std::path::Path, force: bool) -> Resu
         };
         return Err(refused(format!("{shown} belongs to {manager}"), how));
     }
-    let was = dest_version.unwrap_or_else(|| format!("hc {}", env!("CARGO_PKG_VERSION")));
+    let was = dest_version.unwrap_or_else(|| format!("{CLI} {}", env!("CARGO_PKG_VERSION")));
     let now = version_of(from).ok_or_else(|| refused(format!("{} is not a working hc", from.display()), ""))?;
     if older(&now, &was) && !force {
         return Err(refused(format!("{now} is older than this {was}"), "--force to go back anyway"));

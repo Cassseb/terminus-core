@@ -24,9 +24,10 @@ use output::*;
 use run::*;
 use server::*;
 use update::*;
+use crate::brand::CLI;
 
 #[derive(Parser)]
-#[command(name = "hc", version, about = "herdr-core: a terminal runtime for coding agents")]
+#[command(name = crate::brand::CLI, version, about = crate::brand::ABOUT)]
 struct Cli {
     /// JSON output even in a terminal.
     #[arg(long, global = true)]
@@ -300,7 +301,7 @@ fn bare(paths: &Paths, json: bool) -> Result<Option<Out>, RpcError> {
     let list = call(paths, "terminal.list", json!({}))?;
     if !interactive(json) {
         let mut r = list;
-        r["commands"] = json!(["hc run <cmd>", "hc ls", "hc read <t>", "hc attach <t>", "hc --skill"]);
+        r["commands"] = json!([format!("{CLI} run <cmd>"), format!("{CLI} ls"), format!("{CLI} read <t>"), format!("{CLI} attach <t>"), format!("{CLI} --skill")]);
         let human = table(&r);
         return Ok(Some(Out { json: r, human }));
     }
@@ -334,7 +335,7 @@ fn bare(paths: &Paths, json: bool) -> Result<Option<Out>, RpcError> {
         .into_iter()
         .map(|(name, ts)| (name, choices.iter().cloned().chain(items(&ts, false)).collect()))
         .collect();
-    let chosen = picker::pick("herdr-core", &orders).ok_or_else(cancelled)?;
+    let chosen = picker::pick(crate::brand::BIN, &orders).ok_or_else(cancelled)?;
     let address = if chosen.is_empty() {
         // Our shell if we have one, else the machine's own (Windows has no $SHELL).
         let argv: Vec<String> = std::env::var("SHELL").into_iter().filter(|s| !s.is_empty()).collect();
@@ -633,10 +634,10 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
         }
         Cmd::Server { action: ServerCmd::Stop } => stop(&paths)?,
         Cmd::Update { from: None, version, force } => {
-            let this = format!("hc {}", env!("CARGO_PKG_VERSION"));
+            let this = format!("{CLI} {}", env!("CARGO_PKG_VERSION"));
             if let Some(v) = &version
                 && !force
-                && !older(&this, &format!("hc {v}"))
+                && !older(&this, &format!("{CLI} {v}"))
                 && !crate::platform::needs_bundle_update()
             {
                 let human = format!("{this} is already {v} or newer");
@@ -646,14 +647,14 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
             let scratch = crate::releases::Scratch::new()?;
             let requested = version
                 .as_deref()
-                .map(|v| if !force && !older(&this, &format!("hc {v}")) { env!("CARGO_PKG_VERSION") } else { v });
+                .map(|v| if !force && !older(&this, &format!("{CLI} {v}")) { env!("CARGO_PKG_VERSION") } else { v });
             let m = crate::releases::manifest(requested, &scratch.0)?;
             // Apps and scripts built for this generation would break on another one.
             if m.generation != crate::api::GENERATION && !force {
                 return Err(RpcError::new(
                     "refused",
                     format!(
-                        "hc {} speaks protocol generation {}, this hc {}: apps built for it would stop working",
+                        "{CLI} {} speaks protocol generation {}, this {CLI} {}: apps built for it would stop working",
                         m.version,
                         m.generation,
                         crate::api::GENERATION
@@ -663,7 +664,7 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
             }
             if version.is_none()
                 && !force
-                && !older(&this, &format!("hc {}", m.version))
+                && !older(&this, &format!("{CLI} {}", m.version))
                 && !crate::platform::needs_bundle_update()
             {
                 let human = format!("{this} is up to date (latest release: {})", m.version);
