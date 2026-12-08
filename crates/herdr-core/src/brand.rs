@@ -14,6 +14,8 @@
 //! starts is that same program. Every other build, the one people use, has the
 //! Terminus names, which our smoke tests check.
 
+use std::fmt;
+
 /// Whether this build uses upstream's names (only for upstream's tests).
 pub const fn upstream_names() -> bool {
     cfg!(feature = "upstream-names")
