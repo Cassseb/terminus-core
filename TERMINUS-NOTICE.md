@@ -22,6 +22,7 @@ merged in. Each changed file is listed here; `git log` has the details.
 | `crates/herdr-core/src/releases.rs` | release server, archive and executable names from `brand` |
 | `crates/herdr-core/src/cli.rs`, `cli/update.rs`, `cli/run.rs`, `cli/tests.rs` | the command is `tm`; version strings read `tm <version>` |
 | `.github/workflows/terminus.yml` | new: our CI |
+| `.github/dependabot.yml` | removed: dependency updates come from upstream merges |
 | `TERMINUS-NOTICE.md` | new: this file |
 
 Third-party notices for what the core includes stay in `THIRD-PARTY-NOTICES`
