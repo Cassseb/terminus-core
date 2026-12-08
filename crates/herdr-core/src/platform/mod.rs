@@ -111,6 +111,8 @@ const CORE_INPUTS: &[&str] = &[
     "HC_SSH",
     "HC_STARTED_MS",
     "HC_STITCH_MS",
+    // Terminus: a core started by a test keeps upstream's names (brand.rs).
+    "TERMINUS_UPSTREAM_NAMES",
 ];
 
 pub(crate) fn capturing_login() -> bool {
@@ -181,6 +183,10 @@ pub(crate) fn core_environment(cmd: &mut std::process::Command, state: &std::pat
                 cmd.env(name, value);
             }
         }
+    }
+    // Terminus: the core uses the same names as whoever starts it (brand.rs).
+    if crate::brand::upstream_names() {
+        cmd.env("TERMINUS_UPSTREAM_NAMES", "1");
     }
     implicit
 }

@@ -10,12 +10,14 @@
 //! `HC_TEST_ISOLATED=1` and expects upstream's names (`herdr-core` folders,
 //! `hc`). With that variable, or `TERMINUS_UPSTREAM_NAMES=1` for tests that run
 //! in-process, the names below are upstream's. Our own smoke tests check the
-//! Terminus names, which are what everyone else gets.
+//! Terminus names, which are what everyone else gets. A core started by one
+//! that uses upstream's names gets `TERMINUS_UPSTREAM_NAMES` (see
+//! `platform::core_environment`), so client and server always agree.
 
 use std::fmt;
 use std::sync::OnceLock;
 
-fn upstream() -> bool {
+pub fn upstream_names() -> bool {
     static UPSTREAM: OnceLock<bool> = OnceLock::new();
     *UPSTREAM.get_or_init(|| {
         std::env::var_os("HC_TEST_ISOLATED").is_some() || std::env::var_os("TERMINUS_UPSTREAM_NAMES").is_some()
@@ -23,7 +25,7 @@ fn upstream() -> bool {
 }
 
 fn pick(terminus: &'static str, herdr: &'static str) -> &'static str {
-    if upstream() { herdr } else { terminus }
+    if upstream_names() { herdr } else { terminus }
 }
 
 /// Folder under the state, config and runtime homes, and the prefix of the

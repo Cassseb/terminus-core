@@ -18,7 +18,7 @@ merged in. Each changed file is listed here; `git log` has the details.
 | `crates/herdr-core/src/paths.rs` | state and config folders from `brand` |
 | `crates/herdr-core/src/platform/windows.rs` | pipe prefix, install folder and file names from `brand` |
 | `crates/herdr-core/src/platform/unix.rs` | runtime folder, staging name and install names from `brand` |
-| `crates/herdr-core/src/platform/mod.rs` | the default release server from `brand` |
+| `crates/herdr-core/src/platform/mod.rs` | the default release server from `brand`; a core keeps the names of whoever starts it (`TERMINUS_UPSTREAM_NAMES`) |
 | `crates/herdr-core/src/releases.rs` | release server, archive and executable names from `brand` |
 | `crates/herdr-core/src/cli.rs`, `cli/update.rs`, `cli/run.rs` | the command is `tm`; version strings read `tm <version>` |
 | `.github/workflows/terminus.yml` | new: our CI |
