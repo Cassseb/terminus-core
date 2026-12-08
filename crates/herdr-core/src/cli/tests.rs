@@ -235,8 +235,8 @@ fn a_wait_prints_what_happened() {
 
 #[test]
 fn older_compares_versions_as_numbers() {
-    assert!(older("tm 0.1.9", "tm 0.2.0") && older("tm 0.2.0", "tm 0.10.0"));
-    assert!(!older("tm 0.2.0", "tm 0.2.0") && !older("tm 0.10.0", "tm 0.9.9") && !older("tm dev", "tm 0.2.0"));
+    assert!(older("hc 0.1.9", "hc 0.2.0") && older("hc 0.2.0", "hc 0.10.0"));
+    assert!(!older("hc 0.2.0", "hc 0.2.0") && !older("hc 0.10.0", "hc 0.9.9") && !older("hc dev", "hc 0.2.0"));
 }
 
 #[test]

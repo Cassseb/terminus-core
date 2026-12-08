@@ -27,7 +27,7 @@ use update::*;
 use crate::brand::CLI;
 
 #[derive(Parser)]
-#[command(name = crate::brand::CLI, version, about = crate::brand::ABOUT)]
+#[command(name = crate::brand::cli(), version, about = crate::brand::about())]
 struct Cli {
     /// JSON output even in a terminal.
     #[arg(long, global = true)]
@@ -335,7 +335,7 @@ fn bare(paths: &Paths, json: bool) -> Result<Option<Out>, RpcError> {
         .into_iter()
         .map(|(name, ts)| (name, choices.iter().cloned().chain(items(&ts, false)).collect()))
         .collect();
-    let chosen = picker::pick(crate::brand::BIN, &orders).ok_or_else(cancelled)?;
+    let chosen = picker::pick(crate::brand::bin(), &orders).ok_or_else(cancelled)?;
     let address = if chosen.is_empty() {
         // Our shell if we have one, else the machine's own (Windows has no $SHELL).
         let argv: Vec<String> = std::env::var("SHELL").into_iter().filter(|s| !s.is_empty()).collect();

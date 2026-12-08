@@ -404,7 +404,7 @@ pub const MAX_SOCKET_PATH: usize = 256;
 pub fn endpoints(_state: &Path) -> (PathBuf, String) {
     let user: String =
         std::env::var("USERNAME").unwrap_or_default().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
-    (PathBuf::from(r"\\.\pipe\"), format!("{}-{user}-", crate::brand::DIR))
+    (PathBuf::from(r"\\.\pipe\"), format!("{}-{user}-", crate::brand::dir()))
 }
 
 pub(crate) fn home_endpoint(state: &Path, session: &str) -> PathBuf {
@@ -534,7 +534,9 @@ pub fn make_executable(_: &Path) -> io::Result<()> {
 }
 
 /// The files of a release, as they sit beside herdr-core.exe.
-const RELEASE: [&str; 3] = [crate::brand::BIN_EXE, r"conpty\conpty.dll", r"conpty\x64\OpenConsole.exe"];
+fn release() -> [&'static str; 3] {
+    [crate::brand::bin_exe(), r"conpty\conpty.dll", r"conpty\x64\OpenConsole.exe"]
+}
 
 /// The executable path of a running process, when the OS can report it.
 pub fn process_exe(pid: u32) -> Option<PathBuf> {
@@ -562,8 +564,8 @@ pub fn process_exe(pid: u32) -> Option<PathBuf> {
 /// Default user-level install locations (never PATH).
 pub fn default_install_candidates() -> Vec<PathBuf> {
     let Some(local) = std::env::var_os("LOCALAPPDATA") else { return Vec::new() };
-    let dir = PathBuf::from(local).join("Programs").join(crate::brand::DIR);
-    vec![dir.join(crate::brand::BIN_EXE), dir.join(crate::brand::CLI_EXE)]
+    let dir = PathBuf::from(local).join("Programs").join(crate::brand::dir());
+    vec![dir.join(crate::brand::bin_exe()), dir.join(crate::brand::cli_exe())]
 }
 
 /// Puts the release whose herdr-core.exe is `from` where `dest`'s folder
@@ -598,7 +600,7 @@ pub fn swap_in(from: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io::R
                     && hex.bytes().all(|b| b.is_ascii_hexdigit())
             })
         };
-        let ours = [crate::brand::BIN_EXE, "conpty.dll", "openconsole.exe", crate::brand::CLI_EXE]
+        let ours = [crate::brand::bin_exe(), "conpty.dll", "openconsole.exe", crate::brand::cli_exe()]
             .iter()
             .flat_map(|f| ["old", "new", "failed"].map(|w| format!("{f}.{w}-")))
             .any(|prefix| name.strip_prefix(&prefix).is_some_and(tagged));
@@ -608,8 +610,8 @@ pub fn swap_in(from: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io::R
     }
     let tag = format!("{}-{}", std::process::id(), crate::platform::random_hex());
     let aside = |p: &Path, what: &str| PathBuf::from(format!("{}.{what}-{tag}", p.display()));
-    let exe = dir.join(RELEASE[0]);
-    let hc = dir.join(crate::brand::CLI_EXE);
+    let exe = dir.join(release()[0]);
+    let hc = dir.join(crate::brand::cli_exe());
     let linked = |a: &Path, b: &Path| matches!((std::fs::metadata(a), std::fs::metadata(b)), (Ok(a), Ok(b)) if file_identity(&a) == file_identity(&b));
     let hc_ours = linked(&hc, &exe);
 
@@ -617,7 +619,7 @@ pub fn swap_in(from: &Path, dest: &Path, works: impl Fn(&Path) -> bool) -> io::R
     let mut staged: Vec<(PathBuf, PathBuf)> = Vec::new();
     let stage = || -> io::Result<Vec<(PathBuf, PathBuf)>> {
         let mut done = Vec::new();
-        for rel in RELEASE {
+        for rel in release() {
             let (from, to) = (src.join(rel), dir.join(rel));
             if !from.is_file() {
                 continue; // a bare exe (an app's own build): its ConPTY stays

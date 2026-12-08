@@ -7,7 +7,7 @@ use crate::brand::CLI;
 pub(super) fn version_of(path: &std::path::Path) -> Option<String> {
     let out = std::process::Command::new(path).arg("--version").stdin(std::process::Stdio::null()).output().ok()?;
     let v = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    (out.status.success() && v.strip_prefix(CLI).is_some_and(|rest| rest.starts_with(' '))).then_some(v)
+    (out.status.success() && v.strip_prefix(crate::brand::cli()).is_some_and(|rest| rest.starts_with(' '))).then_some(v)
 }
 
 /// A release name for `--version`: `0.1.4` (it goes into a URL).
@@ -24,7 +24,7 @@ pub(super) fn release_version(s: &str) -> Result<String, String> {
 /// `hc 0.1.9` is older than `hc 0.2.0`; anything unparsed is not older.
 pub(super) fn older(a: &str, b: &str) -> bool {
     let parts = |v: &str| -> Option<Vec<u64>> {
-        v.strip_prefix(CLI)?.strip_prefix(' ')?.split(['.', '-']).take(3).map(|p| p.parse().ok()).collect()
+        v.strip_prefix(crate::brand::cli())?.strip_prefix(' ')?.split(['.', '-']).take(3).map(|p| p.parse().ok()).collect()
     };
     matches!((parts(a), parts(b)), (Some(a), Some(b)) if a < b)
 }

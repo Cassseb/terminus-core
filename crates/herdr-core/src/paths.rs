@@ -18,14 +18,14 @@ fn xdg(var: &str, fallback: PathBuf) -> PathBuf {
 }
 
 pub(crate) fn config_path(config_home: PathBuf) -> PathBuf {
-    xdg("XDG_CONFIG_HOME", config_home).join(crate::brand::DIR).join("config.toml")
+    xdg("XDG_CONFIG_HOME", config_home).join(crate::brand::dir()).join("config.toml")
 }
 
 impl Paths {
     pub fn from_env() -> Result<Paths, RpcError> {
         let session = session(std::env::var("HC_SESSION").ok())?;
         let (state_home, config_home) = crate::platform::data_dirs();
-        let state = xdg("XDG_STATE_HOME", state_home).join(crate::brand::DIR).join(&session);
+        let state = xdg("XDG_STATE_HOME", state_home).join(crate::brand::dir()).join(&session);
         let config = config_path(config_home);
         // Where sockets go (Windows: the named pipe namespace), and their name prefix.
         let (run, prefix) = crate::platform::endpoints(&state);

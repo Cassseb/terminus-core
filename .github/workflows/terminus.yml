@@ -2,7 +2,7 @@
 # upstream's ci.yml and release.yml stay in the tree for merges, but are
 # disabled in this repository: they run three systems on every push.
 #
-# - Linux: the core's tests (the cheapest runner).
+# - Linux: upstream's tests, unchanged, and a smoke test of the Terminus names.
 # - Windows: release build, packed with Microsoft's ConPTY, and a smoke test
 #   of the renamed core (server up, list, server down).
 # - macOS: only when asked (workflow_dispatch), it counts 10x in minutes.
@@ -57,19 +57,28 @@ jobs:
           cache-workspace-crates: true
           cache-bin: false
           save-if: ${{ env.SAVE_CACHES }}
-      - name: Tests
+      - name: Tests (upstream's, unchanged)
+        shell: bash
+        # upstream's tests expect upstream's names; see src/brand.rs.
+        env:
+          TERMINUS_UPSTREAM_NAMES: "1"
+        run: cargo test --locked --no-fail-fast --target x86_64-unknown-linux-musl -- --test-threads 4
+      - name: Smoke test (Terminus names)
         shell: bash
         run: |
-          # Left out until the installers are renamed (they test upstream's
-          # packaging scripts and the generated command reference).
-          skip=" distribution macos_distribution cli_docs "
-          only=()
-          for t in crates/herdr-core/tests/*.rs; do
-            name=$(basename "$t" .rs)
-            case "$skip" in *" $name "*) ;; *) only+=(--test "$name") ;; esac
-          done
-          only+=(--lib --bins --test home)
-          cargo test --locked --no-fail-fast --target x86_64-unknown-linux-musl "${only[@]}" -- --test-threads 4
+          bin=target/x86_64-unknown-linux-musl/debug/herdr-core
+          tmp=$(mktemp -d)
+          mkdir -p "$tmp/run" && chmod 700 "$tmp/run"
+          run() { env -i PATH=/usr/bin:/bin HOME="$tmp" SHELL=/bin/sh XDG_RUNTIME_DIR="$tmp/run" XDG_STATE_HOME="$tmp/state" XDG_CONFIG_HOME="$tmp/config" "$bin" "$@"; }
+          v=$(run --version); echo "version: $v"
+          case "$v" in "tm "*) ;; *) echo "expected 'tm <version>'"; exit 1 ;; esac
+          run server start
+          ls -la "$tmp/run/terminus-core/"
+          [ -S "$tmp/run/terminus-core/default.sock" ] || { echo "no terminus-core socket"; exit 1; }
+          [ ! -e "$tmp/run/herdr-core" ] || { echo "a herdr-core folder exists"; exit 1; }
+          [ -d "$tmp/state/terminus-core/default" ] || { echo "no terminus-core state"; exit 1; }
+          [ "$(run exec echo terminus-ok)" = terminus-ok ] || { echo "exec failed"; exit 1; }
+          run server stop
 
   build-windows:
     runs-on: windows-2022
@@ -132,7 +141,9 @@ jobs:
           & smoke/tm.exe exec cmd /c echo terminus-ok
           if ($LASTEXITCODE) { throw "exec failed" }
           & smoke/tm.exe server stop
+      # The account's artifact quota can be full: the build and the smoke test decide.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
         with:
           name: terminus-core-windows-x86_64
           path: dist/terminus-core-windows-x86_64.zip
@@ -163,7 +174,9 @@ jobs:
           stage/terminus-core --version
           cp LICENSE TERMINUS-NOTICE.md stage/
           tar -czf dist/terminus-core-macos-aarch64.tar.gz -C stage .
+      # The account's artifact quota can be full: the build and the smoke test decide.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
         with:
           name: terminus-core-macos-aarch64
           path: dist/terminus-core-macos-aarch64.tar.gz
