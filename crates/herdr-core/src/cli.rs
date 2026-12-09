@@ -163,11 +163,11 @@ pub fn main() -> i32 {
     };
     match args.iter().map(|a| a.to_str()).collect::<Vec<_>>().as_slice() {
         [Some("--help" | "-h" | "help")] => {
-            print!("{HELP}");
+            print!("{}", crate::brand::text(HELP));
             return 0;
         }
         [Some("--skill")] => {
-            print!("{SKILL}");
+            print!("{}", crate::brand::text(SKILL));
             return 0;
         }
         [Some("--licenses")] => {
@@ -242,12 +242,12 @@ fn fail(err: &RpcError, json: bool) -> i32 {
     if err.kind == "cancelled" {
         // Esc in the picker: nothing to report.
     } else if json {
-        let body = json!({"error": {"kind": err.kind, "message": err.message, "hint": err.hint}});
+        let body = json!({"error": {"kind": err.kind, "message": crate::brand::text(&err.message), "hint": crate::brand::text(&err.hint)}});
         eprintln!("{body}");
     } else {
-        eprintln!("error: {}", err.message);
+        eprintln!("error: {}", crate::brand::text(&err.message));
         if !err.hint.is_empty() {
-            eprintln!("hint: {}", err.hint);
+            eprintln!("hint: {}", crate::brand::text(&err.hint));
         }
     }
     err.exit_code()

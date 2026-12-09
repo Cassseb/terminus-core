@@ -14,7 +14,20 @@
 //! starts is that same program. Every other build, the one people use, has the
 //! Terminus names, which our smoke tests check.
 
+use std::borrow::Cow;
 use std::fmt;
+
+// The rule that puts a text for people in our names, the same file as the
+// app's (Cassseb/terminus-app, src/brand_names.rs).
+#[path = "brand_names.rs"]
+mod names;
+
+/// A text for people (the help, the guide for agents, errors) with Herdr's
+/// names swapped for ours: Herdr, herdr-app, herdr-core and the `hc` command.
+/// Never for what a command prints (a terminal's screen, labels, paths).
+pub fn text(s: &str) -> Cow<'_, str> {
+    if upstream_names() { Cow::Borrowed(s) } else { Cow::Owned(names::rename(s)) }
+}
 
 /// Whether this build uses upstream's names (only for upstream's tests).
 pub const fn upstream_names() -> bool {

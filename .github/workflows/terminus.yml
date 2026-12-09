@@ -86,6 +86,13 @@ jobs:
           run() { env -i PATH=/usr/bin:/bin HOME="$tmp" SHELL=/bin/sh XDG_RUNTIME_DIR="$tmp/run" XDG_STATE_HOME="$tmp/state" XDG_CONFIG_HOME="$tmp/config" "$bin" "$@"; }
           v=$(run --version); echo "version: $v"
           case "$v" in "tm "*) ;; *) echo "expected 'tm <version>'"; exit 1 ;; esac
+          # The help and the agents' guide name tm and Terminus, never hc or Herdr
+          # (the <hc> tags on messages between agents stay: they are the protocol).
+          help=$(run --help); echo "$help" | head -2
+          case "$help" in "tm - "*) ;; *) echo "help: expected 'tm - ...'"; exit 1 ;; esac
+          if echo "$help" | sed 's/<hc>//g' | grep -qwE 'hc|Herdr|herdr-core'; then echo "help still names Herdr"; exit 1; fi
+          skill=$(run --skill); echo "$skill" | head -1
+          if echo "$skill" | sed -E 's#</?hc[ >][^`]*##g' | grep -qwE 'hc|Herdr|herdr-core'; then echo "skill still names Herdr:"; echo "$skill" | grep -nwE 'hc|Herdr|herdr-core' | head; exit 1; fi
           run server start
           ls -la "$tmp/run/terminus-core/"
           [ -S "$tmp/run/terminus-core/default.sock" ] || { echo "no terminus-core socket"; exit 1; }

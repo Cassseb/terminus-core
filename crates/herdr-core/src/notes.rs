@@ -132,7 +132,7 @@ fn note(t: &Terminal, address: &str, last: &[String], max_bytes: Option<usize>) 
     };
     let name = t.name.as_ref().or(t.template.as_ref()).map(|n| format!(" {n}")).unwrap_or_default();
     let head = format!("<hc>{address}{name} {what}");
-    let tail = format!("{look}: hc read {address}</hc>");
+    let tail = format!("{look}: {} read {address}</hc>", crate::brand::CLI);
     let kept: Vec<&str> = match max_bytes {
         Some(limit) => {
             let overhead = head.len() + ". Last lines:\n\n".len() + tail.len();
@@ -207,7 +207,7 @@ impl Core {
         }
         match sender.filter(|s| s.reported && target.is_some_and(|t| t.reported)) {
             Some(s) if reach => {
-                format!("<hc from=\"{}\" reach=\"hc send {} when done or stuck\">{text}</hc>", who(s), s.address)
+                format!("<hc from=\"{}\" reach=\"{} send {} when done or stuck\">{text}</hc>", who(s), crate::brand::CLI, s.address)
             }
             Some(s) => format!("<hc from=\"{}\">{text}</hc>", who(s)),
             None => text.to_string(),
