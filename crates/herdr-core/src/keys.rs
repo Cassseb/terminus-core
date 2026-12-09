@@ -82,14 +82,9 @@ fn literal(screen: &Screen, spec: &str) -> Option<Vec<u8>> {
     if chars.next().is_some() || c.is_control() || (c != ' ' && key_code(spec).is_some()) {
         return None;
     }
-    let bytes = match c {
-        ' ' => screen.encode_key(63, 0, spec, ' ' as u32),
-        'A'..='Z' => {
-            let lower = c.to_ascii_lowercase();
-            screen.encode_key(20 + (lower as i32 - 'a' as i32), 1, spec, lower as u32)
-        }
-        _ => screen.encode_key(0, 0, spec, c as u32),
-    };
+    // Shift+letter would be an escape sequence under the kitty keyboard: the text itself is what's typed.
+    let code = if c == ' ' { 63 } else { 0 };
+    let bytes = screen.encode_key(code, 0, spec, c as u32);
     (!bytes.is_empty()).then_some(bytes)
 }
 
