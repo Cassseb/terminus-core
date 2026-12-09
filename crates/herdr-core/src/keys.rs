@@ -46,6 +46,9 @@ fn key_code(name: &str) -> Option<(i32, char)> {
 
 /// Encodes one key name like `ctrl+shift+tab` for this screen.
 pub fn encode(screen: &Screen, spec: &str) -> Result<Vec<u8>, RpcError> {
+    if let Some(bytes) = literal(screen, spec) {
+        return Ok(bytes);
+    }
     let bad = || RpcError::invalid_params(format!("unknown key {spec:?} (try enter, esc, up, ctrl+c, alt+x, f5, a)"));
     let lower = spec.to_ascii_lowercase();
     let mut parts: Vec<&str> = lower.split('+').collect();
@@ -69,6 +72,25 @@ pub fn encode(screen: &Screen, spec: &str) -> Result<Vec<u8>, RpcError> {
     };
     let bytes = screen.encode_key(code, mods, if mods & 6 != 0 { "" } else { &text }, ch as u32);
     if bytes.is_empty() { Err(bad()) } else { Ok(bytes) }
+}
+
+/// Terminus: one character with no key name of its own is typed as itself
+/// (`ç`, `?`, `A`, `+`, a space), so the words of an answer go in exactly.
+fn literal(screen: &Screen, spec: &str) -> Option<Vec<u8>> {
+    let mut chars = spec.chars();
+    let c = chars.next()?;
+    if chars.next().is_some() || c.is_control() || (c != ' ' && key_code(spec).is_some()) {
+        return None;
+    }
+    let bytes = match c {
+        ' ' => screen.encode_key(63, 0, spec, ' ' as u32),
+        'A'..='Z' => {
+            let lower = c.to_ascii_lowercase();
+            screen.encode_key(20 + (lower as i32 - 'a' as i32), 1, spec, lower as u32)
+        }
+        _ => screen.encode_key(0, 0, spec, c as u32),
+    };
+    (!bytes.is_empty()).then_some(bytes)
 }
 
 #[cfg(test)]
@@ -97,6 +119,21 @@ mod tests {
         assert_eq!(keys(&screen, &["esc", "ctrl+backslash"]), ["\x1b[27u", "\x1b[92;5u"]);
         for bad in ["hello", "hyper+x", "f13", "ctrl+", ""] {
             assert!(encode(&screen, bad).is_err(), "{bad}");
+        }
+    }
+
+    // Terminus: what a person writes in an answer goes in as written.
+    #[test]
+    fn a_character_without_a_name_is_typed_as_itself() {
+        let mut screen = Screen::new(80, 24, 1 << 20);
+        let typed = ["ç", "Ç", "é", "ã", "?", "!", "A", "Z", "+", " ", "·", "—"];
+        assert_eq!(keys(&screen, &typed), typed);
+        assert_eq!(keys(&screen, &["a", "7", "-", "shift+a"]), ["a", "7", "-", "A"]);
+        // Programs that asked for the kitty keyboard (disambiguate) still get the text.
+        screen.write(b"\x1b[>1u");
+        assert_eq!(keys(&screen, &["é", "?", "A", " "]), ["é", "?", "A", " "]);
+        for bad in ["hello", "\u{7}", "ctrl+"] {
+            assert!(encode(&screen, bad).is_err(), "{bad:?}");
         }
     }
 }

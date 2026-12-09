@@ -23,6 +23,7 @@ merged in. Each changed file is listed here; `git log` has the details.
 | `crates/herdr-core/src/platform/mod.rs` | the default release server from `brand` |
 | `crates/herdr-core/src/releases.rs` | release server, archive and executable names from `brand` |
 | `crates/herdr-core/src/cli.rs`, `cli/update.rs`, `cli/run.rs` | the command is `tm`; version strings read `tm <version>`; the help, the agents' guide (`--skill`) and errors in our names |
+| `crates/herdr-core/src/keys.rs` | `keys` types a single character with no key name of its own as itself (`ç`, `?`, `A`), for answers typed by Terminus |
 | `crates/herdr-core/Cargo.toml` | the `upstream-names` feature |
 | `.github/workflows/terminus.yml` | new: our CI |
 | `.github/dependabot.yml` | removed: dependency updates come from upstream merges |
